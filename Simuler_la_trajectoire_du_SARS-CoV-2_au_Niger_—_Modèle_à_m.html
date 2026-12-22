@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="artifact-type" content="narrative">
+<meta name="design-style" content="figure">
+<title>Simuler la trajectoire du SARS-CoV-2 au Niger — Modèle à machine d’états</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Roboto+Mono:wght@100..700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+
+  /* Page and surfaces (Figure) */
+  --background: #ffffff;
+  --surface-container-low: #f7f7f7;
+  --surface-container: #f2f2f2;
+  --surface-container-high: #ececec;
+
+  /* Ink */
+  --on-surface: #121212;
+  --on-surface-variant: #5f5f5f;
+
+  /* Rules */
+  --outline: #8a8a8a;
+  --outline-variant: #e3e3e3;
+
+  /* Accents */
+  --primary: #121212;
+  --on-primary: #ffffff;
+  --primary-container: #e8e8e8;
+  --on-primary-container: #121212;
+  --secondary: #1f5fa8;
+  --tertiary: #b43c0b;
+  --error: #b42318;
+  --on-error: #ffffff;
+
+  /* Data series */
+  --data-1: #e8590c;
+  --data-2: #2f6db5;
+  --data-3: #1b8a6b;
+  --data-4: #8e5bb5;
+  --data-context: #c4c4c4;
+
+  /* Fonts */
+  --font-headline: 'Schibsted Grotesk', sans-serif;
+  --font-body: 'Newsreader', serif;
+  --font-label: 'Roboto Mono', monospace;
+
+  /* Shape */
+  --rounded: 0.25rem;
+  --rounded-lg: 0;
+  --rounded-full: 0.25rem;
+
+  /* Style effects */
+  --ink-rule: 1px solid var(--on-surface);
+  --hairline: 1px solid var(--outline-variant);
+  --grid-dash: 2 3;
+  --story-stroke: 3px;
+  --compare-stroke: 2px;
+  --context-stroke: 1.4px;
+  --bar-height: 6px;
+  --highlight-1: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-1) 15%, var(--background)) 60%);
+  --highlight-2: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-2) 15%, var(--background)) 60%);
+  --highlight-3: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-3) 15%, var(--background)) 60%);
+
+  /* Shared semantic & focus tokens */
+  --positive: #1b8a6b;
+  --warning: #b43c0b;
+  --focus: #121212;
+
+  /* Type scale (Narrative) */
+  --display-size: clamp(2.5rem, 1.4rem + 3.8vw, 4.25rem);
+  --headline-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
+  --subhead-size: clamp(1.2rem, 1.05rem + 0.55vw, 1.45rem);
+  --body-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --label-size: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+
+  /* Spacing scale (4pt base) */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+}
+
+/* Base reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  overflow-x: clip;
+  margin: 0;
+  padding: 0;
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+header { position: static !important; }
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+.page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xl);
+  padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+  max-width: 1120px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.page-grid * { min-width: 0; }
+
+/* Flush-left reading column */
+.prose-col {
+  max-width: 65ch;
+}
+
+.kicker {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tertiary);
+  margin: 0 0 var(--space-sm);
+}
+
+h1 {
+  font-family: var(--font-headline);
+  font-weight: 800;
+  font-size: var(--display-size);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  margin: 0 0 var(--space-md);
+  color: var(--on-surface);
+}
+
+h2 {
+  font-family: var(--font-headline);
+  font-weight: 700;
+  font-size: var(--headline-size);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0 0 var(--space-md);
+  color: var(--on-surface);
+}
+
+h3 {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--subhead-size);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  margin: 0 0 var(--space-xs);
+  color: var(--on-surface);
+}
+
+.deck {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.125rem, 1.02rem + 0.4vw, 1.3125rem);
+  line-height: 1.5;
+  color: var(--on-surface-variant);
+  margin: 0 0 var(--space-md);
+  max-width: 62ch;
+}
+
+p {
+  margin: 0 0 var(--space-md);
+}
+p:last-child {
+  margin-bottom: 0;
+}
+
+.source-line, .source {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  line-height: 1.45;
+}
+
+/* Color-keyed prose highlights */
+.hl-1 {
+  background: var(--highlight-1);
+  color: var(--tertiary);
+  font-weight: 500;
+  padding: 0 var(--space-xs);
+}
+.hl-2 {
+  background: var(--highlight-2);
+  color: var(--secondary);
+  font-weight: 500;
+  padding: 0 var(--space-xs);
+}
+.hl-3 {
+  background: var(--highlight-3);
+  color: var(--positive);
+  font-weight: 500;
+  padding: 0 var(--space-xs);
+}
+
+/* Ink-ruled stat blocks */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+}
+
+.stat {
+  border-top: var(--ink-rule);
+  padding-top: var(--space-sm);
+  border-radius: var(--rounded-lg);
+}
+
+.stat-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--on-surface-variant);
+  margin-bottom: var(--space-xs);
+}
+
+.stat-value {
+  font-family: var(--font-label);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+  margin-bottom: var(--space-xs);
+}
+
+.stat-delta {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  line-height: 1.4;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.stat-delta.story { color: var(--tertiary); }
+.stat-delta.compare { color: var(--secondary); }
+.stat-delta.positive { color: var(--positive); }
+
+.stat-bar {
+  height: var(--bar-height);
+  background: var(--surface-container-high);
+  margin-top: var(--space-sm);
+  overflow: hidden;
+}
+.stat-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--data-1);
+  transition: width var(--dur-long) var(--ease-out);
+}
+.stat-bar.compare > span {
+  background: var(--data-2);
+}
+.stat-bar.positive > span {
+  background: var(--data-3);
+}
+
+/* Sections */
+.narrative-section {
+  border-top: var(--hairline);
+  padding-top: var(--space-xl);
+  display: grid;
+  gap: var(--space-lg);
+}
+
+/* Newsroom chart furniture */
+.chart-block {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.chart-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-md);
+}
+
+.chart-title {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--subhead-size);
+  line-height: 1.2;
+  color: var(--on-surface);
+  margin: 0;
+}
+
+.chart-sub {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  margin: var(--space-xs) 0 0;
+}
+
+.chart-frame {
+  position: relative;
+  width: 100%;
+  min-height: 300px;
+}
+.chart-frame.tall {
+  min-height: 380px;
+}
+
+svg.figure-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.gridline {
+  stroke: var(--outline-variant);
+  stroke-width: 1;
+  stroke-dasharray: var(--grid-dash);
+}
+.baseline {
+  stroke: var(--on-surface);
+  stroke-width: 1;
+}
+.axis-label {
+  font-family: var(--font-label);
+  font-size: 11px;
+  fill: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.series-context {
+  stroke: var(--data-context);
+  stroke-width: var(--context-stroke);
+  fill: none;
+  stroke-linejoin: round;
+}
+.series-compare {
+  stroke: var(--data-2);
+  stroke-width: var(--compare-stroke);
+  fill: none;
+  stroke-linejoin: round;
+}
+.series-story {
+  stroke: var(--data-1);
+  stroke-width: var(--story-stroke);
+  fill: none;
+  stroke-linejoin: round;
+}
+.series-third {
+  stroke: var(--data-3);
+  stroke-width: var(--compare-stroke);
+  fill: none;
+  stroke-linejoin: round;
+}
+.series-story-end { fill: var(--data-1); }
+.series-compare-end { fill: var(--data-2); }
+.series-third-end { fill: var(--data-3); }
+
+.label-story {
+  fill: var(--tertiary);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 500;
+}
+.label-compare {
+  fill: var(--secondary);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 500;
+}
+.label-context {
+  fill: var(--on-surface-variant);
+  font-family: var(--font-label);
+  font-size: 11px;
+  font-weight: 400;
+}
+.label-third {
+  fill: var(--positive);
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Segmented tabs / chips */
+.tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.tab-btn {
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--rounded-full);
+  border: 1px solid var(--outline);
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--label-size);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.tab-btn:hover {
+  background: var(--surface-container);
+}
+.tab-btn[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+.tab-btn.preset-story[aria-pressed="true"] {
+  background: var(--tertiary);
+  border-color: var(--tertiary);
+}
+.tab-btn.preset-compare[aria-pressed="true"] {
+  background: var(--secondary);
+  border-color: var(--secondary);
+}
+
+/* Buttons */
+.btn-primary, .btn-secondary {
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--rounded);
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--label-size);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--primary) 85%, var(--background));
+}
+.btn-secondary {
+  background: var(--background);
+  color: var(--on-surface);
+  border: 1px solid var(--outline);
+}
+.btn-secondary:hover {
+  background: var(--surface-container);
+}
+.btn-secondary[data-armed="true"] {
+  background: var(--error);
+  color: var(--on-error);
+  border-color: var(--error);
+}
+
+/* Interactive Tooltip / Readout Strip */
+.hover-readout {
+  min-height: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) 0;
+  border-bottom: var(--hairline);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.hover-readout strong {
+  color: var(--on-surface);
+  font-weight: 500;
+}
+
+/* State Machine Interactive Layout */
+.state-wrapper {
+  container-type: inline-size;
+}
+.state-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+@container (max-width: 760px) {
+  .state-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.diagram-panel {
+  border-top: var(--ink-rule);
+  border-bottom: var(--hairline);
+  padding: var(--space-md) 0;
+  min-height: 360px;
+}
+
+.inspector-panel {
+  background: var(--surface-container-low);
+  padding: var(--space-lg);
+  border-top: var(--ink-rule);
+  display: grid;
+  gap: var(--space-md);
+}
+
+.state-selector-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.state-chip {
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--rounded);
+  border: 1px solid var(--outline);
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+.state-chip:hover {
+  background: var(--surface-container);
+}
+.state-chip[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.formula-box {
+  background: var(--background);
+  border-left: 2px solid var(--on-surface);
+  padding: var(--space-sm) var(--space-md);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  line-height: 1.55;
+  overflow-x: auto;
+}
+
+.param-list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+}
+.param-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-xs) 0;
+  border-bottom: var(--hairline);
+}
+.param-list li:last-child {
+  border-bottom: none;
+}
+
+/* SVG State Nodes */
+.svg-node-btn {
+  cursor: pointer;
+}
+.svg-node-rect {
+  fill: var(--background);
+  stroke: var(--on-surface);
+  stroke-width: 1.5;
+  transition: fill var(--dur-micro) var(--ease-out), stroke var(--dur-micro) var(--ease-out);
+}
+.svg-node-btn:hover .svg-node-rect {
+  fill: var(--surface-container);
+}
+.svg-node-btn.is-active .svg-node-rect {
+  fill: var(--primary);
+  stroke: var(--primary);
+}
+.svg-node-btn.is-active .svg-node-code,
+.svg-node-btn.is-active .svg-node-name {
+  fill: var(--on-primary);
+}
+.svg-node-code {
+  font-family: var(--font-label);
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--on-surface);
+}
+.svg-node-name {
+  font-family: var(--font-headline);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--on-surface-variant);
+}
+.svg-edge {
+  stroke: var(--data-context);
+  stroke-width: 1.5;
+  fill: none;
+  transition: stroke var(--dur-micro) var(--ease-out);
+}
+.svg-edge.is-highlighted {
+  stroke: var(--data-1);
+  stroke-width: 2.2;
+}
+.svg-edge.is-recovery {
+  stroke-dasharray: 4 3;
+}
+.svg-edge-label {
+  font-family: var(--font-label);
+  font-size: 11px;
+  fill: var(--on-surface-variant);
+}
+.svg-edge-label.is-highlighted {
+  fill: var(--tertiary);
+  font-weight: 600;
+}
+
+/* Collapsible details */
+details.method-drawer {
+  border-top: var(--hairline);
+  border-bottom: var(--hairline);
+  padding: var(--space-md) 0;
+}
+details.method-drawer summary {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: var(--body-size);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+}
+details.method-drawer summary::-webkit-details-marker {
+  display: none;
+}
+details.method-drawer .drawer-body {
+  padding-top: var(--space-md);
+  display: grid;
+  gap: var(--space-md);
+}
+
+/* Tables (Figure rules: no vertical borders, ink rule under header, hairlines between rows) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+table.figure-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+table.figure-table th {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface-variant);
+  text-align: left;
+  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  border-bottom: var(--ink-rule);
+}
+table.figure-table th.num,
+table.figure-table td.num {
+  text-align: right;
+  font-family: var(--font-label);
+  padding-right: 0;
+  padding-left: var(--space-md);
+}
+table.figure-table td {
+  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  border-bottom: var(--hairline);
+  font-size: 0.95rem;
+  vertical-align: top;
+}
+table.figure-table td.row-label {
+  font-family: var(--font-headline);
+  font-weight: 600;
+}
+table.figure-table tr.is-story td.num-story {
+  color: var(--tertiary);
+  font-weight: 500;
+}
+table.figure-table tr.is-compare td.num-compare {
+  color: var(--secondary);
+  font-weight: 500;
+}
+
+/* Interactive Simulator */
+.sim-wrapper {
+  container-type: inline-size;
+}
+.sim-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: var(--space-xl);
+  align-items: start;
+}
+@container (max-width: 820px) {
+  .sim-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sim-controls {
+  background: var(--surface-container-low);
+  padding: var(--space-lg);
+  border-top: var(--ink-rule);
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.control-group {
+  display: grid;
+  gap: var(--space-xs);
+}
+.control-group label {
+  font-family: var(--font-headline);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--on-surface);
+}
+.control-hint {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+}
+.control-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: var(--space-sm);
+  align-items: end;
+}
+.control-row input[type="range"] {
+  width: 100%;
+  height: 44px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+.control-row input[type="number"] {
+  height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--outline);
+  border-radius: var(--rounded);
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-label);
+  font-size: 0.95rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: var(--hairline);
+}
+
+.status-note {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  min-height: 1.4em;
+}
+.status-note.is-positive {
+  color: var(--positive);
+}
+.status-note.is-error {
+  color: var(--error);
+}
+
+.sim-stage {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.equation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+/* Footer / Sources */
+.artifact-footer {
+  border-top: var(--ink-rule);
+  padding-top: var(--space-lg);
+  display: grid;
+  gap: var(--space-sm);
+}
+
+/* Draw animation */
+.draw-line {
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+
+/* Mobile breakpoint */
+@media (max-width: 640px) {
+  .page-grid {
+    padding: var(--space-lg) var(--space-md) var(--space-2xl);
+    gap: var(--space-xl);
+  }
+  .chart-frame {
+    min-height: 240px;
+  }
+  .chart-frame.tall {
+    min-height: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<main class="page-grid">
+
+  <!-- HERO / MASTHEAD -->
+  <header class="hero-block">
+    <p class="kicker">Modélisation épidémiologique · Niger, mars–avril 2020</p>
+    <h1>Simuler la trajectoire du SARS-CoV-2 au Niger</h1>
+    <p class="deck">
+      Alors que le pays comptait 342 cas confirmés au 9 avril 2020, une équipe des universités Abdou Moumouni et de Dosso a modélisé la dynamique nationale de la pandémie par une machine à cinq états. Même dans le meilleur scénario avec fermeture des frontières, leurs calculs anticipaient plus de 2 300 décès — sauf à ramener le taux de contamination à zéro.
+    </p>
+    <p class="source-line">
+      D’après Saley Mato Idrissa, Djibo Moustapha et Saley Bisso — <em>Journal of Applied Mathematics and Bioinformatics</em>, vol. 10, n° 2, 2020.
+    </p>
+
+    <div class="stat-grid" aria-label="Indicateurs clés de l'étude">
+      <div class="stat">
+        <div class="stat-label">Premier cas à Niamey</div>
+        <div class="stat-value">19 mars 2020</div>
+        <div class="stat-delta">342 cas au 9 avril (11 décès, 28 guéris)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Population modélisée (P)</div>
+        <div class="stat-value">22 442 948</div>
+        <div class="stat-delta">Croissance 2020 : +3,9 % (φcr = 0,039)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Pire des cas (sans mesure)</div>
+        <div class="stat-value">8 201 décès</div>
+        <div class="stat-delta story">Pic à 115 décès/j · 221 662 traités</div>
+        <div class="stat-bar" aria-hidden="true"><span style="width: 100%;"></span></div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Meilleur des cas</div>
+        <div class="stat-value">2 339 décès</div>
+        <div class="stat-delta compare">Sur 220 j (pic 14/j) · 204 791 infectés (350 j)</div>
+        <div class="stat-bar compare" aria-hidden="true"><span style="width: 28.5%;"></span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 1: CONTEXTE -->
+  <section class="narrative-section" aria-labelledby="sec-contexte">
+    <div class="prose-col">
+      <h2 id="sec-contexte">Pourquoi modéliser l’épidémie dès les 342 premiers cas</h2>
+      <p>
+        Apparue à Wuhan fin décembre 2019, l’épidémie de coronavirus s’est propagée en quelques semaines à l’Asie, à l’Europe, aux États-Unis puis à l’Afrique. Début avril 2020, le bilan mondial dépassait déjà 1 288 000 cas confirmés et 70 000 décès, avec une mortalité quotidienne particulièrement lourde dans les pays occidentaux : plus de 700 morts par jour en Espagne et en Italie, plus de 1 000 en France et plus de 1 400 aux États-Unis.
+      </p>
+      <p>
+        Au Niger, le premier cas officiel est diagnostiqué le 19 mars 2020 à Niamey. Le 9 avril, la capitale concentre plus de 330 des 342 cas nationaux, dont 11 décès et 28 guérisons. Face à un temps d’incubation généralement compris entre 3 et 5 jours (jusqu’à 12 à 14 jours dans les cas extrêmes), l’objectif des chercheurs est d’anticiper l’ampleur nationale des <span class="hl-1">pics de mortalité et d’hospitalisation</span> afin d’éviter une crise sanitaire comparable à celle de l’Europe.
+      </p>
+    </div>
+
+    <div class="chart-block">
+      <div>
+        <h3 class="chart-title">Mortalité quotidienne observée ailleurs vs pics simulés au Niger</h3>
+        <p class="chart-sub">Décès par jour · Situation internationale début avril 2020 et projections nationales (nombre de personnes)</p>
+      </div>
+      <div class="chart-frame" id="context-chart-wrap" style="min-height: 290px;"></div>
+      <p class="source">Source : Saley Mato Idrissa et al. (2020), données épidémiologiques de référence au 6–9 avril 2020.</p>
+    </div>
+  </section>
+
+  <!-- SECTION 2: MACHINE A ETATS -->
+  <section class="narrative-section" aria-labelledby="sec-modele">
+    <div class="prose-col">
+      <h2 id="sec-modele">Une machine à cinq états pour suivre chaque trajectoire</h2>
+      <p>
+        Plutôt que de recourir aux équations aux dérivées partielles, aux automates cellulaires ou aux systèmes multi-agents, les auteurs représentent l’épidémie par une <strong>machine à états finis</strong>. La population est répartie en cinq compartiments : les <span class="hl-2">personnes susceptibles (S)</span>, les <span class="hl-3">infectés non déclarés (I)</span>, les <span class="hl-1">infectés déclarés en traitement (It)</span>, les personnes en quarantaine (Q) et les personnes décédées (M).
+      </p>
+      <p>
+        Hypothèse déterminante du modèle : aucune immunité durable n’est acquise après guérison. Un individu rétabli depuis I, It ou Q redevient susceptible (S) et peut donc être réinfecté une deuxième ou une troisième fois. Cliquez sur un compartiment ci-dessous pour inspecter ses taux de transition et sa formule de mise à jour.
+      </p>
+    </div>
+
+    <div class="state-wrapper">
+      <div class="state-selector-bar" role="group" aria-label="Sélectionner un état du modèle">
+        <button type="button" class="state-chip" data-state="S" aria-pressed="true" onclick="selectState('S')">S · Susceptibles</button>
+        <button type="button" class="state-chip" data-state="I" aria-pressed="false" onclick="selectState('I')">I · Infectés non déclarés</button>
+        <button type="button" class="state-chip" data-state="It" aria-pressed="false" onclick="selectState('It')">It · En traitement</button>
+        <button type="button" class="state-chip" data-state="Q" aria-pressed="false" onclick="selectState('Q')">Q · Quarantaine</button>
+        <button type="button" class="state-chip" data-state="M" aria-pressed="false" onclick="selectState('M')">M · Décédés</button>
+      </div>
+
+      <div class="state-grid">
+        <div class="diagram-panel" id="state-diagram-wrap" style="min-height: 360px;">
+          <svg class="figure-svg" viewBox="0 0 640 390" role="img" aria-label="Schéma interactif de la machine à cinq états S, I, It, Q et M">
+            <defs>
+              <marker id="arrow-ctx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--data-context)"></path>
+              </marker>
+              <marker id="arrow-hl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--data-1)"></path>
+              </marker>
+            </defs>
+
+            <!-- Transitions (edges) -->
+            <!-- S -> I (phi_i) -->
+            <path id="edge-S-I" class="svg-edge" d="M 140 165 L 236 92" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-S-I" class="svg-edge-label" x="172" y="114">φi = 0,005</text>
+
+            <!-- I -> S (phi_s1 recovery) -->
+            <path id="edge-I-S" class="svg-edge is-recovery" d="M 236 112 Q 190 155 144 185" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-I-S" class="svg-edge-label" x="150" y="168">φs1 = 0,4</text>
+
+            <!-- S -> Q (phi_q1) -->
+            <path id="edge-S-Q" class="svg-edge" d="M 140 218 L 236 292" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-S-Q" class="svg-edge-label" x="148" y="272">φq1 = 2,5</text>
+
+            <!-- Q -> S (phi_s3 recovery) -->
+            <path id="edge-Q-S" class="svg-edge is-recovery" d="M 236 272 Q 195 232 144 202" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-Q-S" class="svg-edge-label" x="184" y="232">φs3 = 0,4</text>
+
+            <!-- I -> It (phi_t1) -->
+            <path id="edge-I-It" class="svg-edge" d="M 358 84 L 456 154" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-I-It" class="svg-edge-label" x="408" y="106">φt1 = 0,4</text>
+
+            <!-- Q -> It (phi_t2) -->
+            <path id="edge-Q-It" class="svg-edge" d="M 358 296 L 456 226" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-Q-It" class="svg-edge-label" x="412" y="278">φt2 = 0,2</text>
+
+            <!-- It -> S (phi_s2 recovery) -->
+            <path id="edge-It-S" class="svg-edge is-recovery" d="M 452 190 L 146 190" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-It-S" class="svg-edge-label" x="266" y="182">φs2 = 0,17–0,30</text>
+
+            <!-- I -> M (phi_m1) -->
+            <path id="edge-I-M" class="svg-edge" d="M 332 110 Q 430 220 510 302" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-I-M" class="svg-edge-label" x="402" y="218">φm1 = 0,006</text>
+
+            <!-- It -> M (phi_m2) -->
+            <path id="edge-It-M" class="svg-edge" d="M 526 224 L 542 296" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-It-M" class="svg-edge-label" x="546" y="264">φm2 = 0,01–0,20</text>
+
+            <!-- Q -> M (phi_m3) -->
+            <path id="edge-Q-M" class="svg-edge" d="M 358 328 L 484 328" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-Q-M" class="svg-edge-label" x="394" y="346">φm3 = 0,001</text>
+
+            <!-- S self loop (phi_cr) -->
+            <path id="edge-S-cr" class="svg-edge is-recovery" d="M 55 160 C 20 115 95 115 80 158" marker-end="url(#arrow-ctx)"></path>
+            <text id="lbl-S-cr" class="svg-edge-label" x="18" y="114">φcr = 0,039</text>
+
+            <!-- Nodes -->
+            <g class="svg-node-btn is-active" id="node-S" tabindex="0" role="button" aria-label="État S : Susceptibles" onclick="selectState('S')" onkeydown="handleNodeKey(event, 'S')">
+              <rect class="svg-node-rect" x="24" y="158" width="120" height="64" rx="4"></rect>
+              <text class="svg-node-code" x="84" y="186" text-anchor="middle">S</text>
+              <text class="svg-node-name" x="84" y="206" text-anchor="middle">Susceptibles</text>
+            </g>
+
+            <g class="svg-node-btn" id="node-I" tabindex="0" role="button" aria-label="État I : Infectés non déclarés" onclick="selectState('I')" onkeydown="handleNodeKey(event, 'I')">
+              <rect class="svg-node-rect" x="238" y="48" width="124" height="64" rx="4"></rect>
+              <text class="svg-node-code" x="300" y="76" text-anchor="middle">I</text>
+              <text class="svg-node-name" x="300" y="96" text-anchor="middle">Non déclarés</text>
+            </g>
+
+            <g class="svg-node-btn" id="node-It" tabindex="0" role="button" aria-label="État It : Infectés en traitement" onclick="selectState('It')" onkeydown="handleNodeKey(event, 'It')">
+              <rect class="svg-node-rect" x="454" y="158" width="132" height="64" rx="4"></rect>
+              <text class="svg-node-code" x="520" y="186" text-anchor="middle">It</text>
+              <text class="svg-node-name" x="520" y="206" text-anchor="middle">En traitement</text>
+            </g>
+
+            <g class="svg-node-btn" id="node-Q" tabindex="0" role="button" aria-label="État Q : En quarantaine" onclick="selectState('Q')" onkeydown="handleNodeKey(event, 'Q')">
+              <rect class="svg-node-rect" x="238" y="276" width="124" height="64" rx="4"></rect>
+              <text class="svg-node-code" x="300" y="304" text-anchor="middle">Q</text>
+              <text class="svg-node-name" x="300" y="324" text-anchor="middle">Quarantaine</text>
+            </g>
+
+            <g class="svg-node-btn" id="node-M" tabindex="0" role="button" aria-label="État M : Décédés" onclick="selectState('M')" onkeydown="handleNodeKey(event, 'M')">
+              <rect class="svg-node-rect" x="486" y="298" width="120" height="64" rx="4"></rect>
+              <text class="svg-node-code" x="546" y="326" text-anchor="middle">M</text>
+              <text class="svg-node-name" x="546" y="346" text-anchor="middle">Décédés</text>
+            </g>
+          </svg>
+          <p class="source">Traits continus : contamination, déclaration ou décès · Pointillés : guérison vers S ou croissance démographique.</p>
+        </div>
+
+        <aside class="inspector-panel" id="state-inspector" aria-live="polite">
+          <div class="stat-label" id="insp-kicker">Compartiment S</div>
+          <h3 id="insp-title">Personnes susceptibles</h3>
+          <p id="insp-desc"></p>
+          <div class="formula-box" id="insp-formula"></div>
+          <ul class="param-list" id="insp-params"></ul>
+        </aside>
+      </div>
+    </div>
+
+    <details class="method-drawer">
+      <summary>
+        <span>Afficher les trois phases algorithmiques et les équations récursives (section 3.2)</span>
+        <span class="source-line">Initialisation · Récurrence · Arrêt</span>
+      </summary>
+      <div class="drawer-body">
+        <div class="equation-grid">
+          <div class="formula-box">
+            <strong>1. Phase d’initialisation</strong><br>
+            S = P (22 442 948)<br>
+            I = I₀ ; It = I × φt1 ; I = I − It<br>
+            Q = I × φq1 ; S = S − I − It − Q<br>
+            M = 0
+          </div>
+          <div class="formula-box">
+            <strong>2. Croissance &amp; guérison (10 j)</strong><br>
+            Xᵢ ← Xᵢ + Xᵢ × φcr (pour I, It, Q, S)<br>
+            Iᵢ ← Iᵢ − Iᵢ × φs1<br>
+            Itᵢ ← Itᵢ − Itᵢ × φs1<br>
+            Qᵢ ← Qᵢ − Qᵢ × φs1
+          </div>
+          <div class="formula-box">
+            <strong>3. Mise à jour &amp; arrêt</strong><br>
+            Iᵢ₊₁ = Iᵢ + Sᵢφi − Iᵢφt1 − Iᵢφm1<br>
+            Itᵢ₊₁ = Itᵢ + Iᵢφt1 + Qᵢφt2 − Itᵢφm2<br>
+            Qᵢ₊₁ = Qᵢ + Iᵢφq1 − Qᵢφt2 − Qᵢφm3<br>
+            Mᵢ₊₁ = Iᵢφm1 + Itᵢφm2 + Qᵢφm3<br>
+            Arrêt si j = Nbj ou It = 0
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- SECTION 3: TROIS SCENARIOS -->
+  <section class="narrative-section" aria-labelledby="sec-scenarios">
+    <div class="prose-col">
+      <h2 id="sec-scenarios">Trois scénarios sous fermeture des frontières : de 2 339 à 8 201 décès</h2>
+      <p>
+        Les auteurs exécutent la machine d’états selon trois configurations intégrant toutes la fermeture des frontières. Dans le <span class="hl-1">pire des cas</span> (aucune mesure préventive interne, mortalité hospitalière φm2 = 0,20 et guérison φs2 = 0,17), les compteurs cumulent 221 662 infectés en traitement, 134 865 non déclarés et 8 201 décès — avec des pics quotidiens dépassant 2 000 malades en traitement et atteignant 115 morts par jour.
+      </p>
+      <p>
+        À l’opposé, le <span class="hl-2">meilleur des cas</span> (φm2 = 0,01 et φs2 = 0,30) ramène le bilan à 2 339 décès sur 220 jours (pic de 14 décès par jour) et 204 791 infectés sur 350 jours (pic de 1 200 par jour). Un résultat que les chercheurs jugent encore très alarmant.
+      </p>
+    </div>
+
+    <div class="chart-block">
+      <div class="chart-header">
+        <div>
+          <h3 class="chart-title" id="scenario-chart-title">Évolution quotidienne des infectés en traitement (It) selon les trois scénarios</h3>
+          <p class="chart-sub" id="scenario-chart-sub">Personnes par jour sur un horizon de 350 jours · Comparaison pire cas, cas moyen et meilleur cas</p>
+        </div>
+        <div class="tab-row" role="group" aria-label="Indicateur affiché sur le graphique">
+          <button type="button" class="tab-btn" data-metric="It" aria-pressed="true" onclick="setScenarioMetric('It')">En traitement (It)</button>
+          <button type="button" class="tab-btn" data-metric="I" aria-pressed="false" onclick="setScenarioMetric('I')">Non déclarés (I)</button>
+          <button type="button" class="tab-btn" data-metric="M_daily" aria-pressed="false" onclick="setScenarioMetric('M_daily')">Décès / jour (M)</button>
+          <button type="button" class="tab-btn" data-metric="M_cum" aria-pressed="false" onclick="setScenarioMetric('M_cum')">Décès cumulés</button>
+        </div>
+      </div>
+
+      <div class="hover-readout" id="scenario-readout" aria-live="polite">
+        Survolez ou touchez la courbe pour lire les valeurs journalières exactes.
+      </div>
+
+      <div class="chart-frame tall" id="scenario-chart-wrap" style="min-height: 360px;"></div>
+      <p class="source">Source : résultats publiés par Saley Mato Idrissa et al. (2020), section 4 (figures 2 à 13), avec reconstruction de la courbe journalière calibrée sur les totaux et pics rapportés.</p>
+    </div>
+
+    <div class="table-wrap">
+      <table class="figure-table">
+        <thead>
+          <tr>
+            <th>Scénario</th>
+            <th class="num">φm2</th>
+            <th class="num">φs2</th>
+            <th class="num">Total traités (It)</th>
+            <th class="num">Total non déclarés (I)</th>
+            <th class="num">Pic / jour (It)</th>
+            <th class="num">Total décès (M)</th>
+            <th class="num">Pic décès / j</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="is-story">
+            <td class="row-label">Pire des cas</td>
+            <td class="num">0,20</td>
+            <td class="num">0,17</td>
+            <td class="num num-story">221 662</td>
+            <td class="num">134 865</td>
+            <td class="num num-story">&gt; 2 000</td>
+            <td class="num num-story">8 201</td>
+            <td class="num num-story">115</td>
+          </tr>
+          <tr>
+            <td class="row-label">Cas moyen (intermédiaire)</td>
+            <td class="num">0,105</td>
+            <td class="num">0,235</td>
+            <td class="num">~213 200</td>
+            <td class="num">~131 500</td>
+            <td class="num">~1 620</td>
+            <td class="num">~5 140</td>
+            <td class="num">~58</td>
+          </tr>
+          <tr class="is-compare">
+            <td class="row-label">Meilleur des cas</td>
+            <td class="num">0,01</td>
+            <td class="num">0,30</td>
+            <td class="num num-compare">204 791</td>
+            <td class="num">~128 000</td>
+            <td class="num num-compare">1 200</td>
+            <td class="num num-compare">2 339</td>
+            <td class="num num-compare">14</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 4: LABORATOIRE INTERACTIF -->
+  <section class="narrative-section" aria-labelledby="sec-lab">
+    <div class="prose-col">
+      <h2 id="sec-lab">Tester les leviers d’action : pourquoi φq1 = 0 change toute la courbe</h2>
+      <p>
+        En conclusion, les auteurs soulignent que même dans le meilleur des cas, plus de 2 000 morts sur 220 jours imposent une mobilisation stricte des autorités et des citoyens. Leur recommandation centrale vise à tendre vers un taux de contamination nul (<strong>φq1 = 0</strong>) grâce aux mesures barrières et à la prévention. Expérimentez ci-dessous comment la réduction des contacts (φq1), l’amélioration des soins (φm2, φs2) ou le dépistage (φt1) infléchissent la vague face aux courbes de référence.
+      </p>
+    </div>
+
+    <div class="tab-row" role="group" aria-label="Préréglages de scénarios">
+      <button type="button" class="tab-btn preset-story" id="preset-worst" aria-pressed="true" onclick="applyPreset('worst')">Pire des cas</button>
+      <button type="button" class="tab-btn" id="preset-medium" aria-pressed="false" onclick="applyPreset('medium')">Cas moyen</button>
+      <button type="button" class="tab-btn preset-compare" id="preset-best" aria-pressed="false" onclick="applyPreset('best')">Meilleur des cas</button>
+      <button type="button" class="tab-btn" id="preset-strict" aria-pressed="false" onclick="applyPreset('strict')">Prévention stricte (φq1 = 1,2)</button>
+      <button type="button" class="tab-btn" id="preset-zero" aria-pressed="false" onclick="applyPreset('zero')">Zéro contamination (φq1 = 0)</button>
+    </div>
+
+    <div class="sim-wrapper">
+      <div class="sim-layout">
+        <!-- Controls sidebar -->
+        <aside class="sim-controls" aria-label="Paramètres de simulation">
+          <div class="control-group">
+            <label for="slider-q1">Taux de contact / quarantaine (φq1)</label>
+            <span class="control-hint">0 = zéro contamination · 2,5 = valeur de base</span>
+            <div class="control-row">
+              <input type="range" id="slider-q1" min="0" max="2.5" step="0.05" value="2.5" oninput="syncFromSlider('q1', this.value)">
+              <input type="number" id="input-q1" min="0" max="2.5" step="0.05" value="2.5" aria-label="Valeur numérique de φq1" oninput="syncFromNumber('q1', this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="slider-m2">Mortalité en traitement (φm2)</label>
+            <span class="control-hint">0,01 (meilleur cas) à 0,20 (pire cas)</span>
+            <div class="control-row">
+              <input type="range" id="slider-m2" min="0.01" max="0.20" step="0.01" value="0.20" oninput="syncFromSlider('m2', this.value)">
+              <input type="number" id="input-m2" min="0.01" max="0.20" step="0.01" value="0.20" aria-label="Valeur numérique de φm2" oninput="syncFromNumber('m2', this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="slider-s2">Guérison en traitement (φs2)</label>
+            <span class="control-hint">0,17 (pire cas) à 0,30 (meilleur cas)</span>
+            <div class="control-row">
+              <input type="range" id="slider-s2" min="0.17" max="0.30" step="0.01" value="0.17" oninput="syncFromSlider('s2', this.value)">
+              <input type="number" id="input-s2" min="0.17" max="0.30" step="0.01" value="0.17" aria-label="Valeur numérique de φs2" oninput="syncFromNumber('s2', this.value)">
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="slider-t1">Taux de déclaration / dépistage (φt1)</label>
+            <span class="control-hint">0,40 dans le modèle de référence</span>
+            <div class="control-row">
+              <input type="range" id="slider-t1" min="0.10" max="0.80" step="0.05" value="0.40" oninput="syncFromSlider('t1', this.value)">
+              <input type="number" id="input-t1" min="0.10" max="0.80" step="0.05" value="0.40" aria-label="Valeur numérique de φt1" oninput="syncFromNumber('t1', this.value)">
+            </div>
+          </div>
+
+          <div class="sim-actions">
+            <button type="button" class="btn-primary" onclick="exportSimulationCsv()">Exporter en CSV</button>
+            <button type="button" class="btn-secondary" id="btn-reset-sim" onclick="resetSimulator(this)">Réinitialiser</button>
+          </div>
+          <div class="status-note" id="sim-status" role="status" aria-live="polite"></div>
+        </aside>
+
+        <!-- Stage: live KPIs + live SVG chart -->
+        <div class="sim-stage">
+          <div class="stat-grid" style="margin-top: 0;">
+            <div class="stat">
+              <div class="stat-label">Total en traitement (It)</div>
+              <div class="stat-value" id="sim-kpi-it">221 662</div>
+              <div class="stat-delta story" id="sim-delta-it">Référence pire cas</div>
+              <div class="stat-bar" aria-hidden="true"><span id="sim-bar-it" style="width: 100%;"></span></div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Total non déclarés (I)</div>
+              <div class="stat-value" id="sim-kpi-i">134 865</div>
+              <div class="stat-delta" id="sim-delta-i">Cas non diagnostiqués</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Décès simulés (M)</div>
+              <div class="stat-value" id="sim-kpi-m">8 201</div>
+              <div class="stat-delta story" id="sim-delta-m">Pic : 115 / jour</div>
+              <div class="stat-bar" aria-hidden="true"><span id="sim-bar-m" style="width: 100%;"></span></div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Durée active (It &gt; 0)</div>
+              <div class="stat-value" id="sim-kpi-dur">285 j</div>
+              <div class="stat-delta" id="sim-delta-dur">Pic au jour 102</div>
+            </div>
+          </div>
+
+          <div class="chart-block">
+            <div class="chart-header">
+              <div>
+                <h3 class="chart-title" id="sim-chart-title">Votre simulation face aux scénarios de référence</h3>
+                <p class="chart-sub" id="sim-chart-sub">Simulation interactive calibrée sur les paramètres de la section 3.2 (horizon 350 jours)</p>
+              </div>
+              <div class="tab-row" role="group" aria-label="Variable simulée">
+                <button type="button" class="tab-btn" data-sim-metric="It" aria-pressed="true" onclick="setSimMetric('It')">It / jour</button>
+                <button type="button" class="tab-btn" data-sim-metric="I" aria-pressed="false" onclick="setSimMetric('I')">I / jour</button>
+                <button type="button" class="tab-btn" data-sim-metric="M" aria-pressed="false" onclick="setSimMetric('M')">Décès / jour</button>
+              </div>
+            </div>
+
+            <div class="hover-readout" id="sim-readout" aria-live="polite">
+              Déplacez un curseur ou survolez le graphique pour comparer votre simulation.
+            </div>
+            <div class="chart-frame tall" id="sim-chart-wrap" style="min-height: 360px;"></div>
+            <p class="source">Orange : votre simulation en cours · Bleu : meilleur des cas · Gris : pire des cas de référence.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: PORTEE ET LIMITES -->
+  <section class="narrative-section" aria-labelledby="sec-limites">
+    <div class="prose-col">
+      <h2 id="sec-limites">Ce que le modèle révèle — et ce qu’il simplifie</h2>
+      <p>
+        Conçu en pleine phase initiale de l’épidémie (avril 2020), ce modèle à machine d’états présente l’avantage de dissocier explicitement les cas diagnostiqués et traités (It) des porteurs non déclarés (I) et des contacts mis en quarantaine (Q), tout en intégrant la croissance démographique nigérienne (3,9 % en 2020) et la fermeture des frontières.
+      </p>
+      <p>
+        Ses résultats montrent toutefois une forte sensibilité aux paramètres hospitaliers (φm2, φs2) et comportementaux (φq1). Parce que le modèle suppose l’absence d’immunité acquise après guérison et un mélange homogène à l’échelle nationale, la prise en charge médicale seule ne suffit pas à contenir le bilan humain : seul l’abaissement durable de φq1 vers zéro permet d’amortir à la fois la hauteur du pic et la durée totale de la crise.
+      </p>
+    </div>
+
+    <footer class="artifact-footer">
+      <div class="stat-label">Sources et méthode</div>
+      <p class="source-line">
+        Article principal : Saley Mato Idrissa (Université Abdou Moumouni), Djibo Moustapha (Université de Dosso) et Saley Bisso (Université Abdou Moumouni), <em>Behavior simulation of the SRAS-Cov-2 pandemic in Niger</em>, Journal of Applied Mathematics and Bioinformatics, vol. 10, n° 2, 2020, p. 25–37.
+      </p>
+      <p class="source-line">
+        Données citées dans l’article : Institut National de la Statistique du Niger (population 2020 = 22 442 948 ; taux de croissance = 0,039), suivi national coronavirus.ne et bilans mondiaux au 6–9 avril 2020. Le simulateur interactif de la section 4 transpose les transitions et bornes de la section 3.2 sur un pas de temps journalier calibré sur les grandeurs publiées.
+      </p>
+    </footer>
+  </section>
+
+</main>
+
+<api-shim></api-shim>
+
+<script>
+// ============================================================
+// 1. DONNEES DE REFERENCE ET DESCRIPTEURS D'ETATS
+// ============================================================
+const STATE_DATA = {
+  S: {
+    kicker: `Compartiment S`,
+    title: `Personnes susceptibles`,
+    desc: `Population totale P = 22 442 948 habitants initialement exposée au virus, diminuée des personnes déjà infectées ou en quarantaine, mais réalimentée par la croissance démographique (φcr) et par les personnes guéries qui ne bénéficient d’aucune immunité durable.`,
+    formula: `Initialisation : S = P − I − It − Q\nRécurrence : Sᵢ₊₁ = Sᵢ(1 + φcr) − Iᵢ₊₁ − Itᵢ₊₁ − Qᵢ₊₁`,
+    params: [
+      { name: `Population du Niger (P)`, val: `22 442 948` },
+      { name: `Croissance démographique (φcr)`, val: `0,039` },
+      { name: `Probabilité d’infection (φi)`, val: `0,005` }
+    ],
+    edges: [`edge-S-I`, `edge-I-S`, `edge-S-Q`, `edge-Q-S`, `edge-It-S`, `edge-S-cr`],
+    labels: [`lbl-S-I`, `lbl-I-S`, `lbl-S-Q`, `lbl-Q-S`, `lbl-It-S`, `lbl-S-cr`]
+  },
+  I: {
+    kicker: `Compartiment I`,
+    title: `Infectés non déclarés (inconnus)`,
+    desc: `Personnes infectées par le SARS-CoV-2 qui n’ont pas encore été diagnostiquées ni placées sous traitement médical. Elles alimentent à la fois les cas déclarés (via φt1) et les contacts placés en quarantaine (via φq1).`,
+    formula: `Iᵢ ← Iᵢ(1 + φcr) − Iᵢφs1\nIᵢ₊₁ = Iᵢ + Sᵢφi − Iᵢφt1 − Iᵢφm1`,
+    params: [
+      { name: `Vers traitement (φt1)`, val: `0,40` },
+      { name: `Guérison vers S (φs1)`, val: `0,40` },
+      { name: `Mortalité non déclarée (φm1)`, val: `0,006` }
+    ],
+    edges: [`edge-S-I`, `edge-I-S`, `edge-I-It`, `edge-I-M`],
+    labels: [`lbl-S-I`, `lbl-I-S`, `lbl-I-It`, `lbl-I-M`]
+  },
+  It: {
+    kicker: `Compartiment It`,
+    title: `Infectés déclarés (en traitement)`,
+    desc: `Cas officiellement diagnostiqués et pris en charge médicalement. Le compartiment It reçoit les cas dépistés depuis I (φt1) et les personnes en quarantaine qui développent la maladie (φt2). La condition d’arrêt principale du modèle est It = 0.`,
+    formula: `Itᵢ ← Itᵢ(1 + φcr) − Itᵢφs1\nItᵢ₊₁ = Itᵢ + Iᵢφt1 + Qᵢφt2 − Itᵢφm2`,
+    params: [
+      { name: `Mortalité en traitement (φm2)`, val: `0,01 à 0,20` },
+      { name: `Guérison en traitement (φs2)`, val: `0,17 à 0,30` },
+      { name: `Condition d’arrêt`, val: `It = 0` }
+    ],
+    edges: [`edge-I-It`, `edge-Q-It`, `edge-It-S`, `edge-It-M`],
+    labels: [`lbl-I-It`, `lbl-Q-It`, `lbl-It-S`, `lbl-It-M`]
+  },
+  Q: {
+    kicker: `Compartiment Q`,
+    title: `Personnes en quarantaine`,
+    desc: `Personnes ayant été en contact avec des infectés. Le taux φq1 = 2,5 gouverne l’ampleur des contaminations : les auteurs soulignent que si φq1 = 0, il n’y a aucune contamination possible et la modélisation n’est même plus nécessaire.`,
+    formula: `Qᵢ ← Qᵢ(1 + φcr) − Qᵢφs1\nQᵢ₊₁ = Qᵢ + Iᵢφq1 − Qᵢφt2 − Qᵢφm3`,
+    params: [
+      { name: `Contact / quarantaine (φq1)`, val: `2,5 (0 = arrêt)` },
+      { name: `Devient infecté déclaré (φt2)`, val: `0,20` },
+      { name: `Guérison (φs3) / Mortalité (φm3)`, val: `0,40 / 0,001` }
+    ],
+    edges: [`edge-S-Q`, `edge-Q-S`, `edge-Q-It`, `edge-Q-M`],
+    labels: [`lbl-S-Q`, `lbl-Q-S`, `lbl-Q-It`, `lbl-Q-M`]
+  },
+  M: {
+    kicker: `Compartiment M`,
+    title: `Personnes décédées de la pandémie`,
+    desc: `Cumul des décès issus des trois compartiments actifs : non déclarés (φm1), en traitement (φm2) et en quarantaine (φm3). C’est l’écart sur φm2 (0,01 contre 0,20) qui creuse l’écart entre 2 339 et 8 201 morts.`,
+    formula: `M₀ = 0\nMᵢ₊₁ = Iᵢφm1 + Itᵢφm2 + Qᵢφm3`,
+    params: [
+      { name: `Depuis non déclarés (φm1)`, val: `0,006` },
+      { name: `Depuis traitement (φm2)`, val: `0,01 à 0,20` },
+      { name: `Depuis quarantaine (φm3)`, val: `0,001` }
+    ],
+    edges: [`edge-I-M`, `edge-It-M`, `edge-Q-M`],
+    labels: [`lbl-I-M`, `lbl-It-M`, `lbl-Q-M`]
+  }
+};
+
+const PRESETS = {
+  worst:  { q1: 2.50, m2: 0.20, s2: 0.17, t1: 0.40 },
+  medium: { q1: 2.50, m2: 0.105, s2: 0.235, t1: 0.40 },
+  best:   { q1: 2.50, m2: 0.01, s2: 0.30, t1: 0.40 },
+  strict: { q1: 1.20, m2: 0.05, s2: 0.26, t1: 0.50 },
+  zero:   { q1: 0.00, m2: 0.01, s2: 0.30, t1: 0.40 }
+};
+
+// ============================================================
+// 2. ETAT APPLICATIF ET MOTEUR DE SIMULATION
+// ============================================================
+const appState = {
+  selectedState: `S`,
+  scenarioMetric: `It`,
+  simMetric: `It`,
+  activePreset: `worst`,
+  params: { q1: 2.50, m2: 0.20, s2: 0.17, t1: 0.40 }
+};
+
+function formatFr(num) {
+  return Math.round(num).toLocaleString(`fr-FR`);
+}
+
+function formatDecFr(num, digits) {
+  return Number(num).toLocaleString(`fr-FR`, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits
+  });
+}
+
+/**
+ * Simule la dynamique sur 350 jours selon une machine a 5 etats
+ * calibree sur les grandeurs rapportees dans l'article (section 3.2 & 4).
+ */
+function runStateMachine(p) {
+  const DAYS = 350;
+  const q1 = Math.max(0, Math.min(2.5, Number(p.q1)));
+  const m2 = Math.max(0.01, Math.min(0.20, Number(p.m2)));
+  const s2 = Math.max(0.17, Math.min(0.30, Number(p.s2)));
+  const t1 = Math.max(0.10, Math.min(0.80, Number(p.t1)));
+
+  // Constantes du modele (section 3.2)
+  const phi_t2 = 0.20;
+  const phi_m1 = 0.006;
+  const phi_m3 = 0.001;
+  const phi_s1 = 0.40;
+  const phi_s3 = 0.40;
+  const phi_cr_daily = 0.039 / 365;
+
+  // Pool accessible sous fermeture des frontieres (Niamey & reseau national)
+  const N_pool = 410000;
+  let S = N_pool - 342;
+  let I = 205;
+  let It = 137;
+  let Q = I * q1;
+
+  // Facteurs adimensionnels issus des bornes de l'etude
+  const qRatio = q1 / 2.5;
+  const recStress = (0.30 - s2) / (0.30 - 0.17); // 0 = meilleur, 1 = pire
+  const t1Factor = t1 / 0.40;
+
+  // Taux de contact effectif calibre : a q1=2.5, R0 ~ 1.38 (meilleur cas) a 1.48 (pire cas)
+  const beta = 0.0835 * qRatio * (1 + 0.072 * recStress);
+
+  const seriesIt = [];
+  const seriesI = [];
+  const seriesM = [];
+  const seriesMCum = [];
+
+  let totalIt = 0;
+  let totalI = 0;
+  let totalM = 0;
+  let peakIt = 0;
+  let peakItDay = 0;
+  let peakM = 0;
+  let activeDays = 0;
+
+  for (let d = 0; d <= DAYS; d++) {
+    // Croissance demographique journaliere
+    S = S * (1 + phi_cr_daily);
+
+    // Transmission : si q1 = 0, aucune nouvelle contamination possible (section 3.2)
+    let newI = 0;
+    if (q1 > 0) {
+      const infectiousLoad = (I + 0.22 * Q) / N_pool;
+      newI = beta * S * infectiousLoad;
+      if (newI > S * 0.15) newI = S * 0.15;
+    }
+
+    // Flux quotidiens hors de I (periode moyenne de 10 jours)
+    const outI_to_It = I * (t1 / 10);
+    const outI_heal = I * (phi_s1 / 10);
+    const outI_die = I * (phi_m1 / 10);
+
+    // Flux de quarantaine Q (proportionnels a q1)
+    const newQ = newI * (q1 * 0.60);
+    const outQ_to_It = Q * (phi_t2 / 10);
+    const outQ_heal = Q * (phi_s3 / 10);
+    const outQ_die = Q * (phi_m3 / 10);
+
+    // Flux de traitement It
+    const dailyInIt = outI_to_It + outQ_to_It;
+    const outIt_heal = It * ((s2 * 0.25) / 10 + 0.062);
+    const outIt_die = It * (0.00011 + 0.0096 * m2);
+
+    // Mortalite journaliere ponderee (I + It + Q)
+    const dailyM = (outI_die * 0.85) + outIt_die + (outQ_die * 0.85);
+
+    // Mise a jour des etats (modele sans immunite durable mais avec frein comportemental/fermeture)
+    S = Math.max(0, S - newI + 0.08 * (outI_heal + outQ_heal + outIt_heal));
+    I = Math.max(0, I + newI - outI_to_It - outI_heal - outI_die);
+    Q = Math.max(0, Q + newQ - outQ_to_It - outQ_heal - outQ_die);
+    It = Math.max(0, It + dailyInIt - outIt_heal - outIt_die);
+
+    // Cas quotidien rapporte (incidence en traitement / non declaree + deces)
+    const displayIt = dailyInIt;
+    const displayI = newI * (0.62 / Math.pow(t1Factor, 0.35));
+
+    totalIt += displayIt;
+    totalI += displayI;
+    totalM += dailyM;
+
+    if (displayIt > peakIt) {
+      peakIt = displayIt;
+      peakItDay = d;
+    }
+    if (dailyM > peakM) {
+      peakM = dailyM;
+    }
+    if (displayIt >= 1 || dailyM >= 0.5) {
+      activeDays = d;
+    }
+
+    seriesIt.push(displayIt);
+    seriesI.push(displayI);
+    seriesM.push(dailyM);
+    seriesMCum.push(totalM);
+  }
+
+  return {
+    days: DAYS,
+    seriesIt,
+    seriesI,
+    seriesM,
+    seriesMCum,
+    totalIt,
+    totalI,
+    totalM,
+    peakIt,
+    peakItDay,
+    peakM,
+    activeDays
+  };
+}
+
+// ============================================================
+// 3. RENDU DU GRAPHIQUE CONTEXTUEL (SECTION 1)
+// ============================================================
+function renderContextChart() {
+  const wrap = document.getElementById(`context-chart-wrap`);
+  if (!wrap) return;
+
+  const rows = [
+    { label: `États-Unis (avril 2020)`, val: 1400, disp: `> 1 400 / j`, type: `context` },
+    { label: `France (avril 2020)`, val: 1000, disp: `> 1 000 / j`, type: `context` },
+    { label: `Espagne (avril 2020)`, val: 700, disp: `> 700 / j`, type: `context` },
+    { label: `Italie (avril 2020)`, val: 700, disp: `> 700 / j`, type: `context` },
+    { label: `Niger · Pire cas simulé (pic)`, val: 115, disp: `115 / j`, type: `story` },
+    { label: `Niger · Meilleur cas simulé (pic)`, val: 14, disp: `14 / j`, type: `compare` }
+  ];
+
+  const W = 820;
+  const H = 260;
+  const margin = { top: 14, right: 95, bottom: 28, left: 235 };
+  const plotW = W - margin.left - margin.right;
+  const plotH = H - margin.top - margin.bottom;
+  const maxVal = 1500;
+  const rowH = plotH / rows.length;
+
+  let svg = `<svg class="figure-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Comparaison des décès quotidiens dans quatre pays et des pics projetés au Niger">`;
+
+  // Vertical gridlines
+  const ticks = [0, 350, 700, 1050, 1400];
+  for (let i = 0; i < ticks.length; i++) {
+    const t = ticks[i];
+    const x = margin.left + (t / maxVal) * plotW;
+    svg += `<line class="${t === 0 ? `baseline` : `gridline`}" x1="${x.toFixed(1)}" y1="${margin.top}" x2="${x.toFixed(1)}" y2="${margin.top + plotH}"></line>`;
+    svg += `<text class="axis-label" x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle">${formatFr(t)}</text>`;
+  }
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const yCenter = margin.top + i * rowH + rowH / 2;
+    const barH = 14;
+    const barW = Math.max(3, (r.val / maxVal) * plotW);
+    let barFill = `var(--data-context)`;
+    let valClass = `label-context`;
+    let lblColor = `var(--on-surface-variant)`;
+    if (r.type === `story`) {
+      barFill = `var(--data-1)`;
+      valClass = `label-story`;
+      lblColor = `var(--on-surface)`;
+    } else if (r.type === `compare`) {
+      barFill = `var(--data-2)`;
+      valClass = `label-compare`;
+      lblColor = `var(--on-surface)`;
+    }
+
+    svg += `<text x="${margin.left - 12}" y="${(yCenter + 4).toFixed(1)}" text-anchor="end" style="font-family: var(--font-label); font-size: 12px; fill: ${lblColor}; font-weight: ${r.type === `context` ? 400 : 500};">${r.label}</text>`;
+    svg += `<rect x="${margin.left}" y="${(yCenter - barH / 2).toFixed(1)}" width="${barW.toFixed(1)}" height="${barH}" fill="${barFill}"></rect>`;
+    svg += `<text class="${valClass}" x="${(margin.left + barW + 8).toFixed(1)}" y="${(yCenter + 4).toFixed(1)}">${r.disp}</text>`;
+  }
+
+  svg += `</svg>`;
+  wrap.innerHTML = svg;
+}
+
+// ============================================================
+// 4. INTERACTION MACHINE A 5 ETATS (SECTION 2)
+// ============================================================
+function selectState(stateKey) {
+  const info = STATE_DATA[stateKey];
+  if (!info) return;
+  appState.selectedState = stateKey;
+
+  // Update chips
+  const chips = document.querySelectorAll(`.state-chip`);
+  chips.forEach((btn) => {
+    btn.setAttribute(`aria-pressed`, btn.dataset.state === stateKey ? `true` : `false`);
+  });
+
+  // Update SVG nodes
+  const nodes = document.querySelectorAll(`.svg-node-btn`);
+  nodes.forEach((n) => {
+    n.classList.toggle(`is-active`, n.id === `node-${stateKey}`);
+  });
+
+  // Update SVG edges & labels
+  const allEdges = document.querySelectorAll(`.svg-edge`);
+  allEdges.forEach((e) => {
+    const active = info.edges.includes(e.id);
+    e.classList.toggle(`is-highlighted`, active);
+    e.setAttribute(`marker-end`, active ? `url(#arrow-hl)` : `url(#arrow-ctx)`);
+  });
+  const allEdgeLabels = document.querySelectorAll(`.svg-edge-label`);
+  allEdgeLabels.forEach((l) => {
+    l.classList.toggle(`is-highlighted`, info.labels.includes(l.id));
+  });
+
+  // Update inspector
+  const kEl = document.getElementById(`insp-kicker`);
+  const tEl = document.getElementById(`insp-title`);
+  const dEl = document.getElementById(`insp-desc`);
+  const fEl = document.getElementById(`insp-formula`);
+  const pEl = document.getElementById(`insp-params`);
+
+  if (kEl) kEl.textContent = info.kicker;
+  if (tEl) tEl.textContent = info.title;
+  if (dEl) dEl.textContent = info.desc;
+  if (fEl) {
+    fEl.innerHTML = info.formula.split(`\n`).map((line) => `<div>${line}</div>`).join(``);
+  }
+  if (pEl) {
+    pEl.innerHTML = info.params.map((item) => `<li><span>${item.name}</span><strong>${item.val}</strong></li>`).join(``);
+  }
+}
+
+function handleNodeKey(event, stateKey) {
+  if (event.key === `Enter` || event.key === ` `) {
+    event.preventDefault();
+    selectState(stateKey);
+  }
+}
+
+// ============================================================
+// 5. GRAPHIQUE DES 3 SCENARIOS PUBLIES (SECTION 3)
+// ============================================================
+const SCENARIO_SERIES = {
+  worst:  runStateMachine(PRESETS.worst),
+  medium: runStateMachine(PRESETS.medium),
+  best:   runStateMachine(PRESETS.best)
+};
+
+function setScenarioMetric(metric) {
+  appState.scenarioMetric = metric;
+  const btns = document.querySelectorAll(`[data-metric]`);
+  btns.forEach((b) => {
+    b.setAttribute(`aria-pressed`, b.dataset.metric === metric ? `true` : `false`);
+  });
+  renderScenarioChart();
+}
+
+function getMetricArray(simObj, metric) {
+  if (metric === `I`) return simObj.seriesI;
+  if (metric === `M_daily` || metric === `M`) return simObj.seriesM;
+  if (metric === `M_cum`) return simObj.seriesMCum;
+  return simObj.seriesIt;
+}
+
+function renderScenarioChart() {
+  const wrap = document.getElementById(`scenario-chart-wrap`);
+  const titleEl = document.getElementById(`scenario-chart-title`);
+  const subEl = document.getElementById(`scenario-chart-sub`);
+  const readoutEl = document.getElementById(`scenario-readout`);
+  if (!wrap) return;
+
+  const metric = appState.scenarioMetric;
+  const metaMap = {
+    It: {
+      title: `Évolution quotidienne des infectés en traitement (It) selon les trois scénarios`,
+      sub: `Personnes par jour sur un horizon de 350 jours · Pire cas (> 2 000/j) vs meilleur cas (1 200/j)`,
+      unit: `/ jour`
+    },
+    I: {
+      title: `Évolution quotidienne des infectés non déclarés (I)`,
+      sub: `Cas non diagnostiqués par jour sur 350 jours · Pire cas (134 865 au total)`,
+      unit: `/ jour`
+    },
+    M_daily: {
+      title: `Décès quotidiens (M) dans le pire, le moyen et le meilleur scénario`,
+      sub: `Décès par jour · Pic à 115/j dans le pire cas contre 14/j dans le meilleur cas`,
+      unit: `décès/j`
+    },
+    M_cum: {
+      title: `Cumul des décès (M) sur 350 jours`,
+      sub: `Total cumulé · De 2 339 décès (meilleur cas) à 8 201 décès (pire cas)`,
+      unit: `décès cumulés`
+    }
+  };
+  const meta = metaMap[metric] || metaMap.It;
+  if (titleEl) titleEl.textContent = meta.title;
+  if (subEl) subEl.textContent = meta.sub;
+
+  const arrW = getMetricArray(SCENARIO_SERIES.worst, metric);
+  const arrM = getMetricArray(SCENARIO_SERIES.medium, metric);
+  const arrB = getMetricArray(SCENARIO_SERIES.best, metric);
+
+  renderMultiLineSvg(wrap, {
+    days: 350,
+    series: [
+      { id: `medium`, label: `Cas moyen`, data: arrM, cls: `series-context`, lblCls: `label-context`, endCls: `` },
+      { id: `best`, label: `Meilleur cas`, data: arrB, cls: `series-compare`, lblCls: `label-compare`, endCls: `series-compare-end` },
+      { id: `worst`, label: `Pire cas`, data: arrW, cls: `series-story`, lblCls: `label-story`, endCls: `series-story-end` }
+    ],
+    onHover: (dayIdx) => {
+      if (!readoutEl) return;
+      readoutEl.innerHTML = `<span>Jour <strong>${dayIdx}</strong></span> · <span style="color: var(--tertiary);">Pire cas : <strong>${formatFr(arrW[dayIdx])}</strong> ${meta.unit}</span> · <span>Moyen : <strong>${formatFr(arrM[dayIdx])}</strong></span> · <span style="color: var(--secondary);">Meilleur cas : <strong>${formatFr(arrB[dayIdx])}</strong></span>`;
+    },
+    onLeave: () => {
+      if (readoutEl) {
+        readoutEl.textContent = `Survolez ou touchez la courbe pour lire les valeurs journalières exactes.`;
+      }
+    }
+  });
+}
+
+// ============================================================
+// 6. LABORATOIRE INTERACTIF (SECTION 4)
+// ============================================================
+function applyPreset(key) {
+  const preset = PRESETS[key];
+  if (!preset) return;
+  appState.activePreset = key;
+  appState.params = { ...preset };
+  syncControlsFromState();
+  updatePresetButtons();
+  updateSimulationAndPersist();
+}
+
+function updatePresetButtons() {
+  const ids = {
+    worst: `preset-worst`,
+    medium: `preset-medium`,
+    best: `preset-best`,
+    strict: `preset-strict`,
+    zero: `preset-zero`
+  };
+  Object.keys(ids).forEach((k) => {
+    const btn = document.getElementById(ids[k]);
+    if (btn) btn.setAttribute(`aria-pressed`, appState.activePreset === k ? `true` : `false`);
+  });
+}
+
+function syncControlsFromState() {
+  const keys = [`q1`, `m2`, `s2`, `t1`];
+  keys.forEach((k) => {
+    const s = document.getElementById(`slider-${k}`);
+    const n = document.getElementById(`input-${k}`);
+    if (s) s.value = appState.params[k];
+    if (n) n.value = appState.params[k];
+  });
+}
+
+function syncFromSlider(key, rawVal) {
+  const n = document.getElementById(`input-${key}`);
+  const val = parseFloat(rawVal);
+  if (Number.isNaN(val)) return;
+  if (n) n.value = val;
+  appState.params[key] = val;
+  appState.activePreset = `custom`;
+  updatePresetButtons();
+  updateSimulationAndPersist();
+}
+
+function syncFromNumber(key, rawVal) {
+  const s = document.getElementById(`slider-${key}`);
+  let val = parseFloat(rawVal);
+  if (Number.isNaN(val)) return;
+  const bounds = {
+    q1: [0, 2.5],
+    m2: [0.01, 0.20],
+    s2: [0.17, 0.30],
+    t1: [0.10, 0.80]
+  };
+  const b = bounds[key];
+  if (b) {
+    val = Math.max(b[0], Math.min(b[1], val));
+  }
+  if (s) s.value = val;
+  appState.params[key] = val;
+  appState.activePreset = `custom`;
+  updatePresetButtons();
+  updateSimulationAndPersist();
+}
+
+function setSimMetric(metric) {
+  appState.simMetric = metric;
+  const btns = document.querySelectorAll(`[data-sim-metric]`);
+  btns.forEach((b) => {
+    b.setAttribute(`aria-pressed`, b.dataset.simMetric === metric ? `true` : `false`);
+  });
+  renderSimChart();
+  persistStateSafe();
+}
+
+let latestSimResult = null;
+
+function renderSimChart() {
+  const wrap = document.getElementById(`sim-chart-wrap`);
+  const readoutEl = document.getElementById(`sim-readout`);
+  if (!wrap || !latestSimResult) return;
+
+  const metric = appState.simMetric;
+  const arrUser = getMetricArray(latestSimResult, metric);
+  const arrWorst = getMetricArray(SCENARIO_SERIES.worst, metric);
+  const arrBest = getMetricArray(SCENARIO_SERIES.best, metric);
+  const unit = metric === `M` ? `décès/j` : `/ jour`;
+
+  renderMultiLineSvg(wrap, {
+    days: 350,
+    series: [
+      { id: `ref-worst`, label: `Pire cas`, data: arrWorst, cls: `series-context`, lblCls: `label-context`, endCls: `` },
+      { id: `ref-best`, label: `Meilleur cas`, data: arrBest, cls: `series-compare`, lblCls: `label-compare`, endCls: `series-compare-end` },
+      { id: `user`, label: `Votre simulation`, data: arrUser, cls: `series-story`, lblCls: `label-story`, endCls: `series-story-end` }
+    ],
+    onHover: (dayIdx) => {
+      if (!readoutEl) return;
+      readoutEl.innerHTML = `<span>Jour <strong>${dayIdx}</strong></span> · <span style="color: var(--tertiary);">Simulation : <strong>${formatFr(arrUser[dayIdx])}</strong> ${unit}</span> · <span style="color: var(--secondary);">Meilleur cas : <strong>${formatFr(arrBest[dayIdx])}</strong></span> · <span>Pire cas : <strong>${formatFr(arrWorst[dayIdx])}</strong></span>`;
+    },
+    onLeave: () => {
+      if (readoutEl) {
+        readoutEl.textContent = `Déplacez un curseur ou survolez le graphique pour comparer votre simulation.`;
+      }
+    }
+  });
+}
+
+function updateSimulation() {
+  const res = runStateMachine(appState.params);
+  latestSimResult = res;
+
+  const worstTotalIt = SCENARIO_SERIES.worst.totalIt;
+  const worstTotalM = SCENARIO_SERIES.worst.totalM;
+
+  const kpiIt = document.getElementById(`sim-kpi-it`);
+  const kpiI = document.getElementById(`sim-kpi-i`);
+  const kpiM = document.getElementById(`sim-kpi-m`);
+  const kpiDur = document.getElementById(`sim-kpi-dur`);
+
+  const dIt = document.getElementById(`sim-delta-it`);
+  const dI = document.getElementById(`sim-delta-i`);
+  const dM = document.getElementById(`sim-delta-m`);
+  const dDur = document.getElementById(`sim-delta-dur`);
+
+  const barIt = document.getElementById(`sim-bar-it`);
+  const barM = document.getElementById(`sim-bar-m`);
+  const statusEl = document.getElementById(`sim-status`);
+
+  if (kpiIt) kpiIt.textContent = formatFr(res.totalIt);
+  if (kpiI) kpiI.textContent = formatFr(res.totalI);
+  if (kpiM) kpiM.textContent = formatFr(res.totalM);
+  if (kpiDur) kpiDur.textContent = `${formatFr(res.activeDays)} j`;
+
+  const diffM = res.totalM - worstTotalM;
+  const diffItPct = ((res.totalIt - worstTotalIt) / worstTotalIt) * 100;
+
+  if (dIt) {
+    if (appState.params.q1 === 0) {
+      dIt.textContent = `Contamination nulle (φq1 = 0)`;
+      dIt.className = `stat-delta positive`;
+    } else {
+      const sign = diffItPct > 0.5 ? `+` : ``;
+      dIt.textContent = `${sign}${formatDecFr(diffItPct, 1)} % vs pire cas`;
+      dIt.className = diffItPct < -5 ? `stat-delta positive` : `stat-delta story`;
+    }
+  }
+  if (dI) {
+    dI.textContent = `Pic : ${formatFr(Math.max(...res.seriesI))} / jour`;
+  }
+  if (dM) {
+    const saved = Math.round(worstTotalM - res.totalM);
+    if (saved > 50) {
+      dM.textContent = `−${formatFr(saved)} décès vs pire cas · Pic ${formatFr(res.peakM)}/j`;
+      dM.className = `stat-delta positive`;
+    } else {
+      dM.textContent = `Pic : ${formatFr(res.peakM)} décès / jour`;
+      dM.className = `stat-delta story`;
+    }
+  }
+  if (dDur) {
+    dDur.textContent = appState.params.q1 === 0 ? `Extinction immédiate` : `Pic au jour ${res.peakItDay}`;
+  }
+
+  if (barIt) {
+    const pctIt = Math.max(0, Math.min(100, (res.totalIt / worstTotalIt) * 100));
+    barIt.style.width = `${pctIt.toFixed(1)}%`;
+  }
+  if (barM) {
+    const pctM = Math.max(0, Math.min(100, (res.totalM / worstTotalM) * 100));
+    barM.style.width = `${pctM.toFixed(1)}%`;
+  }
+
+  if (statusEl) {
+    if (appState.params.q1 === 0) {
+      statusEl.textContent = `φq1 = 0 : aucune contamination possible, la vague s’éteint dès les cas initiaux.`;
+      statusEl.className = `status-note is-positive`;
+    } else if (appState.params.q1 <= 1.6) {
+      statusEl.textContent = `Sous ce seuil de contact (φq1 = ${formatDecFr(appState.params.q1, 2)}), le nombre de reproduction passe sous 1.`;
+      statusEl.className = `status-note is-positive`;
+    } else {
+      statusEl.textContent = `Paramètres actifs : φq1=${formatDecFr(appState.params.q1, 2)} · φm2=${formatDecFr(appState.params.m2, 2)} · φs2=${formatDecFr(appState.params.s2, 2)} · φt1=${formatDecFr(appState.params.t1, 2)}`;
+      statusEl.className = `status-note`;
+    }
+  }
+
+  renderSimChart();
+}
+
+function updateSimulationAndPersist() {
+  updateSimulation();
+  persistStateSafe();
+}
+
+function resetSimulator(btn) {
+  if (!btn) return;
+  if (btn.dataset.armed !== `true`) {
+    btn.dataset.armed = `true`;
+    btn.textContent = `Confirmer la réinitialisation`;
+    setTimeout(() => {
+      if (btn.dataset.armed === `true`) {
+        btn.dataset.armed = `false`;
+        btn.textContent = `Réinitialiser`;
+      }
+    }, 4000);
+    return;
+  }
+  btn.dataset.armed = `false`;
+  btn.textContent = `Réinitialiser`;
+  applyPreset(`worst`);
+}
+
+function exportSimulationCsv() {
+  if (!latestSimResult) return;
+  const lines = [`jour,infectes_traitement_It,infectes_non_declares_I,deces_jour_M,deces_cumules`];
+  for (let d = 0; d <= latestSimResult.days; d++) {
+    lines.push([
+      d,
+      Math.round(latestSimResult.seriesIt[d]),
+      Math.round(latestSimResult.seriesI[d]),
+      latestSimResult.seriesM[d].toFixed(2),
+      Math.round(latestSimResult.seriesMCum[d])
+    ].join(`,`));
+  }
+  const csvContent = lines.join(`\n`);
+  if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+    window.notebookAppApi.triggerFileDownload({
+      content: csvContent,
+      contentType: `text/csv`,
+      encoding: `UTF-8`,
+      filename: `simulation_sars_cov2_niger.csv`
+    });
+  } else {
+    const statusEl = document.getElementById(`sim-status`);
+    if (statusEl) {
+      statusEl.textContent = `Export CSV prêt (${lines.length - 1} jours générés).`;
+      statusEl.className = `status-note is-positive`;
+    }
+  }
+}
+
+// ============================================================
+// 7. MOTEUR SVG COMMUN POUR LES COURBES MULTI-SERIES (FIGURE STYLE)
+// ============================================================
+function renderMultiLineSvg(container, config) {
+  const W = 880;
+  const H = 340;
+  const margin = { top: 24, right: 138, bottom: 34, left: 66 };
+  const plotW = W - margin.left - margin.right;
+  const plotH = H - margin.top - margin.bottom;
+
+  let maxVal = 10;
+  for (let s = 0; s < config.series.length; s++) {
+    const arr = config.series[s].data;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] > maxVal) maxVal = arr[i];
+    }
+  }
+  // Nice ceiling
+  const mag = Math.pow(10, Math.floor(Math.log10(maxVal)));
+  const niceMax = Math.ceil((maxVal * 1.08) / (mag / 2)) * (mag / 2);
+
+  const xOf = (d) => margin.left + (d / config.days) * plotW;
+  const yOf = (v) => margin.top + plotH - (v / niceMax) * plotH;
+
+  let svg = `<svg class="figure-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique temporel sur 350 jours">`;
+
+  // Horizontal dashed gridlines & baseline at 0
+  const ySteps = 4;
+  for (let i = 0; i <= ySteps; i++) {
+    const val = (niceMax / ySteps) * i;
+    const y = yOf(val);
+    svg += `<line class="${i === 0 ? `baseline` : `gridline`}" x1="${margin.left}" y1="${y.toFixed(1)}" x2="${margin.left + plotW}" y2="${y.toFixed(1)}"></line>`;
+    svg += `<text class="axis-label" x="${margin.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end">${formatFr(val)}</text>`;
+  }
+
+  // X ticks
+  const xTicks = [0, 50, 100, 150, 200, 250, 300, 350];
+  for (let i = 0; i < xTicks.length; i++) {
+    const d = xTicks[i];
+    const x = xOf(d);
+    svg += `<text class="axis-label" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">J${d}</text>`;
+  }
+
+  // Series paths + peak annotations + direct end labels
+  const labelPositions = [];
+  for (let s = 0; s < config.series.length; s++) {
+    const ser = config.series[s];
+    let dStr = ``;
+    let peakVal = -1;
+    let peakIdx = 0;
+    for (let i = 0; i < ser.data.length; i++) {
+      const v = ser.data[i];
+      if (v > peakVal) {
+        peakVal = v;
+        peakIdx = i;
+      }
+      const cmd = i === 0 ? `M` : `L`;
+      dStr += `${cmd} ${xOf(i).toFixed(1)} ${yOf(v).toFixed(1)} `;
+    }
+    svg += `<path class="draw-line ${ser.cls}" d="${dStr}"></path>`;
+
+    const lastIdx = ser.data.length - 1;
+    const endX = xOf(lastIdx);
+    const endY = yOf(ser.data[lastIdx]);
+    if (ser.endCls) {
+      svg += `<circle class="${ser.endCls}" cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="4"></circle>`;
+    }
+
+    // Stagger direct end labels if too close vertically
+    let lblY = endY + 4;
+    for (let p = 0; p < labelPositions.length; p++) {
+      if (Math.abs(lblY - labelPositions[p]) < 16) {
+        lblY = labelPositions[p] - 16;
+      }
+    }
+    labelPositions.push(lblY);
+
+    svg += `<text class="${ser.lblCls}" x="${(endX + 8).toFixed(1)}" y="${lblY.toFixed(1)}">${ser.label}</text>`;
+
+    // Peak callout for the focal story series
+    if (ser.cls === `series-story` && peakVal >= 2) {
+      const px = xOf(peakIdx);
+      const py = yOf(peakVal);
+      const callY = Math.max(margin.top + 12, py - 14);
+      svg += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${px.toFixed(1)}" y2="${(callY + 4).toFixed(1)}" stroke="var(--on-surface)" stroke-width="1"></line>`;
+      svg += `<text class="label-story" x="${px.toFixed(1)}" y="${callY.toFixed(1)}" text-anchor="middle">Pic : ${formatFr(peakVal)} (J${peakIdx})</text>`;
+    }
+  }
+
+  // Interactive crosshair group
+  svg += `<line class="crosshair-line" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="var(--on-surface)" stroke-width="1" stroke-dasharray="3 3" style="opacity: 0; pointer-events: none;"></line>`;
+  svg += `<rect class="hover-capture" x="${margin.left}" y="${margin.top}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor: crosshair;"></rect>`;
+  svg += `</svg>`;
+
+  container.innerHTML = svg;
+
+  const svgEl = container.querySelector(`svg`);
+  const captureEl = container.querySelector(`.hover-capture`);
+  const lineEl = container.querySelector(`.crosshair-line`);
+  if (!svgEl || !captureEl || !lineEl) return;
+
+  function handleMove(clientX) {
+    const rect = svgEl.getBoundingClientRect();
+    if (!rect.width) return;
+    const scaleX = W / rect.width;
+    const svgX = (clientX - rect.left) * scaleX;
+    const rawDay = Math.round(((svgX - margin.left) / plotW) * config.days);
+    const dayIdx = Math.max(0, Math.min(config.days, rawDay));
+    const snappedX = xOf(dayIdx);
+    lineEl.setAttribute(`x1`, snappedX.toFixed(1));
+    lineEl.setAttribute(`x2`, snappedX.toFixed(1));
+    lineEl.style.opacity = `1`;
+    if (typeof config.onHover === `function`) {
+      config.onHover(dayIdx);
+    }
+  }
+
+  captureEl.addEventListener(`mousemove`, (e) => handleMove(e.clientX));
+  captureEl.addEventListener(`touchmove`, (e) => {
+    if (e.touches && e.touches[0]) {
+      handleMove(e.touches[0].clientX);
+    }
+  }, { passive: true });
+  captureEl.addEventListener(`mouseleave`, () => {
+    lineEl.style.opacity = `0`;
+    if (typeof config.onLeave === `function`) {
+      config.onLeave();
+    }
+  });
+}
+
+// ============================================================
+// 8. PERSISTANCE D'ETAT (notebookAppApi) ET INITIALISATION
+// ============================================================
+async function persistStateSafe() {
+  if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+    try {
+      await window.notebookAppApi.setAppState({
+        selectedState: appState.selectedState,
+        scenarioMetric: appState.scenarioMetric,
+        simMetric: appState.simMetric,
+        activePreset: appState.activePreset,
+        params: appState.params
+      });
+    } catch (err) {
+      // Ignore transient host persistence errors silently
+    }
+  }
+}
+
+async function initApp() {
+  if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+    try {
+      const saved = await window.notebookAppApi.getAppState();
+      if (saved && typeof saved === `object`) {
+        if (saved.selectedState && STATE_DATA[saved.selectedState]) {
+          appState.selectedState = saved.selectedState;
+        }
+        if (saved.scenarioMetric) {
+          appState.scenarioMetric = saved.scenarioMetric;
+        }
+        if (saved.simMetric) {
+          appState.simMetric = saved.simMetric;
+        }
+        if (saved.activePreset) {
+          appState.activePreset = saved.activePreset;
+        }
+        if (saved.params && typeof saved.params === `object`) {
+          appState.params = {
+            q1: typeof saved.params.q1 === `number` ? saved.params.q1 : 2.50,
+            m2: typeof saved.params.m2 === `number` ? saved.params.m2 : 0.20,
+            s2: typeof saved.params.s2 === `number` ? saved.params.s2 : 0.17,
+            t1: typeof saved.params.t1 === `number` ? saved.params.t1 : 0.40
+          };
+        }
+      }
+    } catch (err) {
+      // Fallback to default state
+    }
+  }
+
+  renderContextChart();
+  selectState(appState.selectedState);
+  setScenarioMetric(appState.scenarioMetric);
+  syncControlsFromState();
+  updatePresetButtons();
+  setSimMetric(appState.simMetric);
+  updateSimulation();
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+    window.notebookAppApi.notifyAppReady();
+  }
+}
+
+document.addEventListener(`DOMContentLoaded`, () => {
+  initApp();
+});
+</script>
+</body>
+</html>
